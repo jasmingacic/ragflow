@@ -149,6 +149,10 @@ func (r *Router) Setup(engine *gin.Engine) {
 	// Log all HTTP requests.
 	engine.Use(common.GinLogger())
 
+	// Read-only monitoring namespace. Mounted on the engine so it inherits the
+	// global middleware but can use its own authentication.
+	RegisterEEMonitorRouter(engine, r)
+
 	// Health check
 	engine.GET("/health", r.systemHandler.Health)
 
@@ -373,6 +377,7 @@ func (r *Router) Setup(engine *gin.Engine) {
 				// Dataset ingestion logs
 				datasets.GET("/:dataset_id/ingestions/summary", r.datasetsHandler.GetIngestionSummary)
 				datasets.GET("/:dataset_id/ingestions", r.datasetsHandler.ListIngestionLogs)
+				datasets.GET("/:dataset_id/ingestions/:log_id/progress", r.datasetsHandler.GetIngestionProgress)
 				datasets.GET("/:dataset_id/ingestions/:log_id/messages", r.datasetsHandler.ListIngestionMessages)
 				datasets.GET("/:dataset_id/ingestions/:log_id", r.datasetsHandler.GetIngestionLog)
 

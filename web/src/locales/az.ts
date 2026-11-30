@@ -529,12 +529,12 @@ Nümunə: 1024 ölçülü vektor təsviri olan 1 KB-lıq mesaj ~9 KB yer tutur. 
       chunkMethodTab: 'Fraqmentlərə bölmə üsulu',
       testResults: 'Nəticələr',
       testSetting: 'Parametr',
-      retrievalTesting: 'Axtarış sınağı',
+      retrievalTesting: 'Axtarış',
       retrievalTestingDescription:
-        'RAGFlow-un LLM üçün nəzərdə tutulan məzmunu tapa bilib-bilmədiyini yoxlamaq üçün axtarış sınağı aparın.',
+        'RAGFlow-un LLM üçün nəzərdə tutulan məzmunu tapa bilib-bilmədiyini yoxlamaq üçün axtarış aparın.',
       Parse: 'Təhlil et',
       dataset: 'Verilənlər dəsti',
-      testing: 'Axtarış sınağı',
+      testing: 'Axtarış',
       files: 'Fayllar',
       configuration: 'Konfiqurasiya',
       nextConfiguration: 'Verilənlər dəstinin konfiqurasiyası',
@@ -567,7 +567,7 @@ Nümunə: 1024 ölçülü vektor təsviri olan 1 KB-lıq mesaj ~9 KB yer tutur. 
       noTestResultsForNotRuned:
         'Hələ heç bir sınaq aparılmayıb. Nəticələr burada görünəcək.',
       testingDescription:
-        'RAGFlow-un LLM üçün nəzərdə tutulan məzmunu tapa bilib-bilmədiyini yoxlamaq üçün axtarış sınağı aparın. Ən yaxşı nəticələrə nail olmaq üçün açar söz oxşarlığının çəkisi və ya oxşarlıq həddi kimi standart parametrləri dəyişmisinizsə, bu dəyişikliklərin avtomatik yadda saxlanılmayacağını nəzərə alın. Onları söhbət köməkçinizin parametrlərinə və ya axtarış agenti komponentinin parametrlərinə tətbiq etməlisiniz.',
+        'RAGFlow-un LLM üçün nəzərdə tutulan məzmunu tapa bilib-bilmədiyini yoxlamaq üçün axtarış aparın. Ən yaxşı nəticələrə nail olmaq üçün açar söz oxşarlığının çəkisi və ya oxşarlıq həddi kimi standart parametrləri dəyişmisinizsə, bu dəyişikliklərin avtomatik yadda saxlanılmayacağını nəzərə alın. Onları söhbət köməkçinizin parametrlərinə və ya axtarış agenti komponentinin parametrlərinə tətbiq etməlisiniz.',
       similarityThreshold: 'Oxşarlıq həddi',
       similarityThresholdTip:
         'RAGFlow axtarış zamanı ya çəki tətbiq edilmiş açar söz oxşarlığı ilə çəki tətbiq edilmiş vektor kosinus oxşarlığının birləşməsindən, ya da yenidən sıralama modeli seçildikdə çəki tətbiq edilmiş açar söz oxşarlığı ilə çəki tətbiq edilmiş yenidən sıralama balının birləşməsindən istifadə edir. Bu parametr istifadəçi sorğusu ilə fraqmentlər arasındakı oxşarlıq həddini təyin edir. Oxşarlıq balı bu həddən aşağı olan hər bir fraqment nəticələrdən çıxarılacaq. Standart olaraq hədd 20-yə təyin edilir. Bu o deməkdir ki, yalnız hibrid oxşarlıq balı 20 və ya daha yüksək olan fraqmentlər tapılacaq. Vektor oxşarlığının çəkisi 0-a təyin edilərsə, bu hədd tətbiq olunmur.',
@@ -3280,8 +3280,6 @@ Nümunə: Virtual host üslubu`,
       optional: 'İstəyə bağlı',
       pasteFileLink: 'Fayl keçidini yapışdır',
       testRun: 'Sınaq icrası',
-      debugRunLimits:
-        'Sazlama icrası axının xətasız işlədiyini yoxlayır: PDF faylının yalnız ilk 2 səhifəsi təhlil edilir (digər formatlarda bütün səhifələr təhlil edilir); hissələrə bölmə düyünü varsa, yalnız ilk 3 hissənin önbaxışı göstərilir; bilik tərtibi düyünü varsa, o, yalnız lokal olaraq işləyir və verilənlər dəstinin yenidən qurulmasını və ya bildiriş göndərilməsini başlatmır.',
       template: 'Şablon',
       templateDescription:
         'Digər komponentlərin çıxışını formatlaşdıran komponent. 1. Jinja2 şablonlarını dəstəkləyir, əvvəlcə girişi obyektə çevirir, sonra şablonu formalaşdırır. 2. Eyni zamanda, {parameter} sətrinin əvəzlənməsi ilə işləyən ilkin üsulu saxlayır',
@@ -3350,7 +3348,7 @@ Bu ayırıcı giriş mətnini bir neçə mətn hissəsinə bölmək üçün isti
       mergePath: 'Yolu birləşdir',
       mergePathTip:
         'Aktivləşdirildikdə, dəyişəndən dərhal sonra gələn nöqtə ilə başlayan şəkilçi yol sorğusuna birləşdirilir, məsələn, {node@result.name}.',
-      historyVersion: 'Versiya tarixçəsi',
+      historyVersion: 'Versiyalar',
       version: {
         created: 'Yaradılıb',
         details: 'Versiya təfərrüatları',
@@ -3519,7 +3517,6 @@ Bu proses sonrakı düyünlər üçün vahid konfiqurasiya yaratmaq məqsədilə
       parserDescription:
         'Sonrakı emal üçün fayllardan xam mətni və strukturu çıxarır.',
       tokenizer: 'İndeksləşdirici',
-      tokenizerRequired: 'Əvvəlcə indeksləşdirici düyününü əlavə edin',
       nodeFormInvalid: 'Parametrlər yanlışdır, əvvəlcə onları düzəldin',
       agentModelMissing: 'Model seçilməyib, əvvəlcə birini seçin',
       retrievalDatasetMissing:
@@ -3557,7 +3554,7 @@ Bu proses sonrakı düyünlər üçün vahid konfiqurasiya yaratmaq məqsədilə
         'Bu hissələrə bölücü üçün əlavə konfiqurasiya tələb olunmur.',
       pageChunkerDescription:
         'Bu hissələrə bölücü üçün əlavə konfiqurasiya tələb olunmur.',
-      extractor: 'Çevirici',
+      extractor: 'Çıxarıcı',
       extractorDescription:
         'Sənəd hissələrindən xülasələr, təsnifatlar və s. kimi strukturlaşdırılmış məlumatları çıxarmaq üçün LLM-dən istifadə edin.',
       compiler: 'Kompilyator',
@@ -3596,8 +3593,6 @@ Bu proses sonrakı düyünlər üçün vahid konfiqurasiya yaratmaq məqsədilə
       markdownImageResponseType: 'Markdown şəkil cavabının növü',
       systemPromptPlaceholder:
         'Şəkil təhlili üçün sistem təlimatını daxil edin; boş saxlanılarsa, sistemin standart dəyəri istifadə olunacaq',
-      exportJson: 'JSON ixrac et',
-      viewResult: 'Nəticəyə bax',
       running: 'İcra olunur',
       summary: 'Xülasə',
       keywords: 'Avtomatik açar sözlər',

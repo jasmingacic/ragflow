@@ -18,11 +18,18 @@ package dao
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
 	"ragflow/internal/common"
 	"ragflow/internal/entity"
 	"ragflow/internal/entity/models"
+	"ragflow/internal/utility"
+	"regexp"
 	"strings"
 	"time"
 
@@ -30,6 +37,11 @@ import (
 	"ragflow/internal/server/config"
 
 	"go.uber.org/zap"
+
+	// The desktop build's metadata store. The driver is pure Go, so it needs no
+	// cgo and builds for every platform the desktop binary targets.
+	"github.com/glebarez/sqlite"
+	mysqldriver "github.com/go-sql-driver/mysql"
 
 	// The vastbase metadata connection speaks lib/pq (DriverName "postgres"),
 	// matching the document engine's client; the import registers the
@@ -60,6 +72,8 @@ var DB *gorm.DB
 // usually surfacing as a runtime panic mid-migration.
 type migrationAwareDialector struct {
 	*mysql.Dialector
+	datetimeColumn string
+	datetimeType   string
 }
 
 // The capabilities gorm discovers by type assertion on db.Dialector.
@@ -85,16 +99,50 @@ func (d migrationAwareDialector) Migrator(db *gorm.DB) gorm.Migrator {
 		// back, which is what shipped before this wrapper existed.
 		return d.Dialector.Migrator(db)
 	}
+	// Keep this dialector's scoped type mapping when the driver builds DDL.
+	migrator.Migrator.Config.Dialector = d
 	return namedIndexMigrator{Migrator: migrator}
 }
 
-// namedIndexMigrator leaves uniqueness to the named indexes declared with
-// uniqueIndex tags and created by the manual migrations.
+func (d migrationAwareDialector) DataTypeOf(field *schema.Field) string {
+	if d.datetimeType != "" && field.DBName == d.datetimeColumn {
+		return d.datetimeType
+	}
+	return d.Dialector.DataTypeOf(field)
+}
+
+// namedIndexMigrator preserves stored datetime precision and leaves uniqueness
+// to the named indexes declared with uniqueIndex tags and manual migrations.
 type namedIndexMigrator struct {
 	mysql.Migrator
 }
 
 var _ migrator.BuildIndexOptionsInterface = namedIndexMigrator{}
+
+var mysqlDatetimeType = regexp.MustCompile(`(?i)^datetime(?:\([0-6]\))?$`)
+
+// MigrateColumn keeps a datetime column's stored precision. A precision change
+// rebuilds MySQL tables even when the application can already use the column.
+// Scope the stored type to this column's migration so other schema changes can
+// proceed without changing precision or mutating GORM's cached schema fields.
+func (m namedIndexMigrator) MigrateColumn(dst interface{}, field *schema.Field, columnType gorm.ColumnType) error {
+	storedType, ok := columnType.ColumnType()
+	if !field.IgnoreMigration && ok && mysqlDatetimeType.MatchString(storedType) {
+		fieldCopy := *field
+		if mysqlDatetimeType.MatchString(strings.TrimSuffix(m.Migrator.Migrator.DataTypeOf(&fieldCopy), " NULL")) {
+			dialector := migrationAwareDialector{
+				Dialector:      &m.Dialector,
+				datetimeColumn: field.DBName,
+				datetimeType:   storedType,
+			}
+			db := m.DB.Session(&gorm.Session{})
+			db.Dialector = dialector
+			m.Migrator.Migrator.Config.DB = db
+			m.Migrator.Migrator.Config.Dialector = dialector
+		}
+	}
+	return m.Migrator.MigrateColumn(dst, field, columnType)
+}
 
 // MigrateColumnUnique drops a unique constraint only once it exists. The stock
 // implementation equates "this column carries some single-column UNIQUE index"
@@ -212,6 +260,67 @@ func quoteMetaDSNValue(v string) string {
 	return "'" + r + "'"
 }
 
+// customMySQLTLSConfig is the name under which the CA-backed tls.Config is
+// registered with go-sql-driver/mysql.
+const customMySQLTLSConfig = "ragflow-mysql-custom"
+
+// buildMySQLMetaDSN builds the go-sql-driver/mysql DSN for the metadata
+// database. `tls` is optional: managed MySQL offerings often require TLS
+// (issue #22714). The built-in modes are passed through verbatim; `custom`
+// verifies the server certificate against a PEM CA bundle in `tls_ca_file`
+// in addition to the system roots. go-sql-driver has no
+// allowPublicKeyRetrieval option: it requests the RSA public key itself
+// during plaintext caching_sha2_password authentication, and an unknown DSN
+// parameter would be sent as a system variable and rejected.
+func buildMySQLMetaDSN(cfg config.MySQLConfig) (string, error) {
+	params := url.Values{}
+	params.Set("charset", cfg.Charset)
+	params.Set("parseTime", "True")
+	params.Set("loc", "Local")
+	switch cfg.TLS {
+	case "", "false":
+		// No TLS, as before TLS was configurable.
+	case "custom":
+		if cfg.TLSCAFile == "" {
+			return "", errors.New(`mysql.tls "custom" requires mysql.tls_ca_file`)
+		}
+		if err := registerMySQLCATLSConfig(cfg.TLSCAFile); err != nil {
+			return "", err
+		}
+		params.Set("tls", customMySQLTLSConfig)
+	default:
+		// "true", "skip-verify" and "preferred" are recognized directly by
+		// the driver. Anything else would be sent as a system variable.
+		params.Set("tls", cfg.TLS)
+	}
+	return fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?%s",
+		cfg.User,
+		cfg.Password,
+		cfg.Host,
+		cfg.Port,
+		cfg.DatabaseName,
+		params.Encode(),
+	), nil
+}
+
+// registerMySQLCATLSConfig registers a tls.Config that verifies the MySQL
+// server certificate against the system root CAs plus the PEM bundle in
+// caFile. Registering again on startup replaces the previous registration.
+func registerMySQLCATLSConfig(caFile string) error {
+	pemBytes, err := os.ReadFile(caFile)
+	if err != nil {
+		return fmt.Errorf("read mysql.tls_ca_file: %w", err)
+	}
+	rootCAs, err := x509.SystemCertPool()
+	if err != nil || rootCAs == nil {
+		rootCAs = x509.NewCertPool()
+	}
+	if !rootCAs.AppendCertsFromPEM(pemBytes) {
+		return fmt.Errorf("mysql.tls_ca_file contains no valid PEM certificates: %s", caFile)
+	}
+	return mysqldriver.RegisterTLSConfig(customMySQLTLSConfig, &tls.Config{RootCAs: rootCAs})
+}
+
 // buildVastbaseMetaDSN builds the lib/pq keyword DSN for the Vastbase metadata
 // database, mirroring the document engine's DSN contract: quoted values, an
 // empty ssl_mode resolved by host (disable on loopback, verify-full on every
@@ -305,7 +414,6 @@ func autoMigrateModels() []interface{} {
 	dataModels = append(dataModels, billingDataModelsEE()...)
 	dataModels = append(dataModels, chunkVersionDataModelsEE()...)
 	dataModels = append(dataModels, datasetVersionDataModelsEE()...)
-	dataModels = append(dataModels, completionLogModelsEE()...)
 	return dataModels
 }
 
@@ -323,16 +431,30 @@ func InitDB(ctx context.Context, migrateDB bool) error {
 		dialector = newVastbaseDialector(vastbaseConfig)
 		maxConnections = vastbaseConfig.MaxConnections
 		staleTimeout = vastbaseConfig.StaleTimeout
+	case "sqlite":
+		sqliteConfig := globalConfig.GetSQLiteConfig()
+		if sqliteConfig.Path == "" {
+			return fmt.Errorf("sqlite path is empty")
+		}
+		// The DAO's hand-written SQL uses REGEXP for canvas tag filtering;
+		// SQLite has the operator but no implementation.
+		if err := registerSQLiteRegexp(); err != nil {
+			return fmt.Errorf("failed to register the SQLite REGEXP function: %w", err)
+		}
+		// WAL lets a reader proceed while a write is in flight, and the busy
+		// timeout covers the short overlaps that remain; the desktop process is
+		// the only writer.
+		dsn := "file:" + filepath.ToSlash(sqliteConfig.Path) +
+			"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
+		dialector = sqlite.Open(dsn)
+		maxConnections = 6
+		staleTimeout = 0
 	default:
 		databaseConfig := globalConfig.GetMySQLConfig()
-		dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=%s&parseTime=True&loc=Local",
-			databaseConfig.User,
-			databaseConfig.Password,
-			databaseConfig.Host,
-			databaseConfig.Port,
-			databaseConfig.DatabaseName,
-			databaseConfig.Charset,
-		)
+		dsn, err := buildMySQLMetaDSN(databaseConfig)
+		if err != nil {
+			return fmt.Errorf("build mysql dsn: %w", err)
+		}
 		dialector = newMigrationAwareDialector(dsn)
 		maxConnections = databaseConfig.MaxConnections
 		staleTimeout = databaseConfig.StaleTimeout
@@ -373,7 +495,17 @@ func InitDB(ctx context.Context, migrateDB bool) error {
 	// Auto migrate all dataModels
 	dataModels := autoMigrateModels()
 
-	if migrateDB {
+	if globalConfig.DatabaseType() == "sqlite" {
+		// A desktop store is created by this binary and only ever upgraded by
+		// it, so it needs "create what is missing", not the convergence the
+		// other branches perform. AutoMigrate cannot do that on SQLite: it has
+		// no ALTER COLUMN, so GORM converges an existing table by rebuilding it,
+		// and the rebuild fails as soon as the model and the file disagree.
+		common.Info("Migrating the desktop SQLite store...")
+		if err = migrateSQLiteStore(ctx, DB, dataModels); err != nil {
+			return err
+		}
+	} else if migrateDB {
 		// Mirror the Python flow, where tools/scripts/run_migrations.sh runs before
 		// the ORM creates and converges the schema: the manual migrations have to see
 		// the legacy tables as they are. Running them after AutoMigrate would let
@@ -506,7 +638,7 @@ func InitDB(ctx context.Context, migrateDB bool) error {
 	}
 	common.Info("Database connected and migrated successfully")
 
-	err = models.InitProviderManager("conf/models")
+	err = models.InitProviderManager(filepath.Join(utility.ConfDir(), "models"))
 	if err != nil {
 		common.Fatal("Failed to load model providers", zap.Error(err))
 	}
@@ -531,6 +663,40 @@ func GetDB() *gorm.DB {
 
 // autoMigrateSafely runs AutoMigrate and ignores duplicate index errors
 // This handles cases where indexes already exist (e.g., created by Python backend)
+// migrateSQLiteStore converges the desktop metadata file without ALTER COLUMN:
+// it creates missing tables (with their indexes) and adds columns the model
+// gained. SQLite cannot change a column's type or drop one, and a desktop file
+// is never migrated from another database, so those cases do not arise here.
+func migrateSQLiteStore(ctx context.Context, db *gorm.DB, models []interface{}) error {
+	migrator := db.WithContext(ctx).Migrator()
+	for _, m := range models {
+		stmt := &gorm.Statement{DB: db}
+		if err := stmt.Parse(m); err != nil {
+			return fmt.Errorf("failed to parse model %T: %w", m, err)
+		}
+		if !migrator.HasTable(m) {
+			// CreateTable issues the table's indexes as well, so there is no
+			// separate index pass here.
+			if err := migrator.CreateTable(m); err != nil {
+				return fmt.Errorf("failed to create table for %T: %w", m, err)
+			}
+			continue
+		}
+		for _, field := range stmt.Schema.Fields {
+			if field.DBName == "" || field.IgnoreMigration {
+				continue
+			}
+			if migrator.HasColumn(m, field.DBName) {
+				continue
+			}
+			if err := migrator.AddColumn(m, field.DBName); err != nil {
+				return fmt.Errorf("failed to add %T.%s: %w", m, field.DBName, err)
+			}
+		}
+	}
+	return nil
+}
+
 func autoMigrateSafely(ctx context.Context, db *gorm.DB, model interface{}) error {
 	//err := db.Debug().AutoMigrate(model) // to print debug info
 	err := db.WithContext(ctx).AutoMigrate(model)
@@ -623,7 +789,7 @@ func autoMigrateRuntimeModels(ctx context.Context, db *gorm.DB) error {
 	// and only log).
 	goRuntimeModels = append(goRuntimeModels, chunkVersionRuntimeModelsEE()...)
 	goRuntimeModels = append(goRuntimeModels, datasetVersionRuntimeModelsEE()...)
-	goRuntimeModels = append(goRuntimeModels, completionLogModelsEE()...)
+	goRuntimeModels = append(goRuntimeModels, permissionRuntimeModelsEE()...)
 	for _, m := range goRuntimeModels {
 		if err := autoMigrateSafely(ctx, db, m); err != nil {
 			tableName := fmt.Sprintf("%T", m)

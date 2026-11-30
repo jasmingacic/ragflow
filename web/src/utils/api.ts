@@ -57,71 +57,106 @@ const apiEndpoints = {
   listInstanceModels: ({
     provider_name,
     instance_name,
+    provider_id,
+    instance_id,
   }: {
     provider_name: string;
     instance_name: string;
+    provider_id?: string;
+    instance_id?: string;
   }) =>
-    `${restAPIv1}/providers/${provider_name}/instances/${instance_name}/models`,
+    `${restAPIv1}/providers/${provider_id || provider_name}/instances/${instance_id || instance_name}/models`,
   showProviderInstance: ({
     provider_name,
     id,
+    provider_id,
   }: {
     provider_name: string;
     id: string;
-  }) => `${restAPIv1}/providers/${provider_name}/instances/${id}`,
+    provider_id?: string;
+  }) =>
+    `${restAPIv1}/providers/${provider_id || provider_name}/instances/${id}`,
   addInstanceModel: ({
     provider_name,
     instance_name,
+    provider_id,
+    instance_id,
   }: {
     provider_name: string;
     instance_name: string;
+    provider_id?: string;
+    instance_id?: string;
   }) =>
-    `${restAPIv1}/providers/${provider_name}/instances/${instance_name}/models`,
+    `${restAPIv1}/providers/${provider_id || provider_name}/instances/${instance_id || instance_name}/models`,
   editInstanceModel: ({
     provider_name,
     instance_name,
+    provider_id,
+    instance_id,
   }: {
     provider_name: string;
     instance_name: string;
+    provider_id?: string;
+    instance_id?: string;
   }) =>
-    `${restAPIv1}/providers/${provider_name}/instances/${instance_name}/models`,
-  deleteProviderInstance: ({ provider_name }: { provider_name: string }) =>
-    `${restAPIv1}/providers/${provider_name}/instances`,
+    `${restAPIv1}/providers/${provider_id || provider_name}/instances/${instance_id || instance_name}/models`,
+  deleteProviderInstance: ({
+    provider_name,
+    provider_id,
+  }: {
+    provider_name: string;
+    provider_id?: string;
+  }) => `${restAPIv1}/providers/${provider_id || provider_name}/instances`,
   updateProviderInstance: ({
     provider_name,
     id,
+    provider_id,
   }: {
     provider_name: string;
     id: string;
-  }) => `${restAPIv1}/providers/${provider_name}/instances/${id}`,
+    provider_id?: string;
+  }) =>
+    `${restAPIv1}/providers/${provider_id || provider_name}/instances/${id}`,
   updateModelStatus: ({
     provider_name,
     instance_name,
     model_name,
+    provider_id,
+    instance_id,
   }: {
     provider_name: string;
     instance_name: string;
     model_name: string;
+    provider_id?: string;
+    instance_id?: string;
   }) =>
-    `${restAPIv1}/providers/${provider_name}/instances/${instance_name}/models/${model_name}`,
+    `${restAPIv1}/providers/${provider_id || provider_name}/instances/${instance_id || instance_name}/models/${model_name}`,
   patchInstanceModel: ({
     provider_name,
     instance_name,
     model_name,
+    provider_id,
+    instance_id,
   }: {
     provider_name: string;
     instance_name: string;
     model_name: string;
+    provider_id?: string;
+    instance_id?: string;
   }) =>
-    `${restAPIv1}/providers/${provider_name}/instances/${instance_name}/models/${model_name}`,
+    `${restAPIv1}/providers/${provider_id || provider_name}/instances/${instance_id || instance_name}/models/${model_name}`,
   deleteInstanceModels: ({
     provider_name,
     instance_name,
+    provider_id,
+    instance_id,
   }: {
     provider_name: string;
     instance_name: string;
+    provider_id?: string;
+    instance_id?: string;
   }) =>
-    `${restAPIv1}/providers/${provider_name}/instances/${instance_name}/models`,
+    `${restAPIv1}/providers/${provider_id || provider_name}/instances/${instance_id || instance_name}/models`,
 
   // data source
   dataSourceUpdate: (id: string) => `${restAPIv1}/connectors/${id}`,
@@ -223,6 +258,8 @@ const apiEndpoints = {
     `${restAPIv1}/datasets/${datasetId}/ingestions`,
   getPipelineDetail: (datasetId: string, logId: string) =>
     `${restAPIv1}/datasets/${datasetId}/ingestions/${logId}`,
+  getIngestionProgress: (datasetId: string, logId: string) =>
+    `${restAPIv1}/datasets/${datasetId}/ingestions/${logId}/progress`,
   listIngestionMessages: (datasetId: string, logId: string) =>
     `${restAPIv1}/datasets/${datasetId}/ingestions/${logId}/messages`,
   fetchPipelineDatasetLogs: (datasetId: string) =>
@@ -386,7 +423,6 @@ const apiEndpoints = {
   fetchExternalAgentInputs: (canvasId: string) =>
     `${restAPIv1}/agentbots/${canvasId}/inputs`,
   prompt: `${restAPIv1}/agents/prompts`,
-  cancelDataflow: (id: string) => `${restAPIv1}/tasks/${id}/cancel`,
   getAttachmentFileDownload: (docId: string) =>
     `${restAPIv1}/agents/attachments/${docId}/download`,
   getAttachmentFilePreview: ({
@@ -467,11 +503,6 @@ const apiEndpoints = {
     `${restAPIv1}/messages/${data.memory_id}:${data.message_id}`,
 
   // data pipeline
-  fetchDataflow: (id: string) => `${webAPI}/dataflow/get/${id}`,
-  setDataflow: `${webAPI}/dataflow/set`,
-  removeDataflow: `${webAPI}/dataflow/rm`,
-  listDataflow: `${webAPI}/dataflow/list`,
-  runDataflow: `${webAPI}/dataflow/run`,
   listBuiltinPipelines: `${restAPIv1}/pipelines`,
   getBuiltinPipeline: (id: string) => `${restAPIv1}/pipelines/${id}`,
 
@@ -501,7 +532,7 @@ const apiEndpoints = {
   adminListRoles: `${restAPIv1}/admin/roles`,
   adminListRolesWithPermission: `${restAPIv1}/admin/roles_with_permission`,
   adminGetRolePermissions: (roleName: string) =>
-    `${restAPIv1}/admin/roles/${roleName}/permissions`,
+    `${restAPIv1}/admin/roles/${roleName}/permission`,
   adminAssignRolePermissions: (roleName: string) =>
     `${restAPIv1}/admin/roles/${roleName}/permission`,
   adminRevokeRolePermissions: (roleName: string) =>
