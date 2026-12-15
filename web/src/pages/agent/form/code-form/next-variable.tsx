@@ -94,7 +94,7 @@ export function DynamicVariableForm({ name = 'arguments', isOutputs }: IProps) {
               type="button"
               onClick={() => remove(index)}
             >
-              <X className="text-text-sub-title-invert " />
+              <X className="text-text-secondary" />
             </Button>
           </div>
         );

@@ -280,6 +280,8 @@ const (
 	EnvMineruTimeout                     = "MINERU_TIMEOUT"
 	EnvMonkeyOCRv2ServerURL              = "MONKEYOCRV2_SERVER_URL"
 	EnvMonkeyOCRv2Timeout                = "MONKEYOCRV2_TIMEOUT"
+	EnvXiaomiOCRAPIServer                = "XIAOMI_OCR_APISERVER"
+	EnvXiaomiOCRServerURL                = "XIAOMI_OCR_SERVER_URL"
 	EnvMonkeyOCRAPIServer                = "MONKEYOCR_APISERVER"
 	EnvMonkeyOCROutputDir                = "MONKEYOCR_OUTPUT_DIR"
 	EnvMonkeyOCRServerURL                = "MONKEYOCR_SERVER_URL"
@@ -321,6 +323,7 @@ const (
 	EnvDisablePasswordLogin              = "DISABLE_PASSWORD_LOGIN"
 	EnvMinioHost                         = "MINIO_HOST"
 	EnvMinioRegion                       = "MINIO_REGION"
+	EnvMinioHealthPath                   = "MINIO_HEALTH_PATH"
 	EnvLang                              = "LANG"
 	EnvLanguage                          = "LANGUAGE"
 	EnvChunkFeedbackEnabled              = "CHUNK_FEEDBACK_ENABLED"
@@ -340,7 +343,6 @@ const (
 	EnvBoxWebOAuthRedirectURI            = "BOX_WEB_OAUTH_REDIRECT_URI"
 	EnvGmailWebOAuthRedirectURI          = "GMAIL_WEB_OAUTH_REDIRECT_URI"
 	EnvGoogleDriveWebOAuthRedirectURI    = "GOOGLE_DRIVE_WEB_OAUTH_REDIRECT_URI"
-	EnvSpacyModelDir                     = "SPACY_MODEL_DIR"
 
 	// EnvExtractorConcurrency bounds concurrent chunk extraction jobs across
 	// all Extractor invocations in one process.
@@ -749,3 +751,13 @@ func packagedDeepDocModelDirs() []string {
 //   - the onnxruntime== / onnxruntime-gpu== pins in pyproject.toml (Python side)
 //   - the onnxruntime_go binding minor in go.mod.
 const DeepDocORTVersion = "1.29.0"
+
+// Adaptive-K tunables for the DeepDoc inference gate. Kept here so every
+// layer shares one definition of each key rather than duplicating env names.
+const (
+	EnvDeepDocKPerRunMB     = "RAGFLOW_DEEPDOC_K_VRAM_PER_RUN_MB"
+	EnvDeepDocKWeightsMB    = "RAGFLOW_DEEPDOC_K_WEIGHTS_MB"
+	EnvDeepDocKMax          = "RAGFLOW_DEEPDOC_K_MAX"
+	EnvDeepDocKMode         = "RAGFLOW_DEEPDOC_K_MODE"
+	EnvDeepDocGPUMemLimitMB = "RAGFLOW_DEEPDOC_GPU_MEM_LIMIT_MB"
+)
